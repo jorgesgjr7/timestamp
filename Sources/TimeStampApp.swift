@@ -1017,7 +1017,13 @@ struct RootView: View {
     private let deleteConfirm: Bool
     private let restartTrackID: UUID?
     private let openPhaseIndex: Int?
-    @State private var panelHeight: CGFloat = 520
+    @State private var neededHeight: CGFloat = 0   // what the Time tab asks for (0 = other screens)
+    @State private var hugsContent = false          // compact Time view: no minimum height
+    private var panelHeight: CGFloat {
+        let banner: CGFloat = store.integrityWarnings.isEmpty ? 0 : bannerHeight
+        if hugsContent && neededHeight > 0 { return neededHeight + banner }
+        return max(520, neededHeight + banner)
+    }
     private let bannerHeight: CGFloat = 44   // integrity warning above the screen, when shown
 
     init(initial: Screen = .list, tab: DetailTab = .time, finishConfirm: Bool = false,
@@ -1044,7 +1050,8 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .onPreferenceChange(DesiredHeightKey.self) { panelHeight = max(520, $0 + (store.integrityWarnings.isEmpty ? 0 : bannerHeight)) }
+        .onPreferenceChange(DesiredHeightKey.self) { neededHeight = $0 }
+        .onPreferenceChange(HugKey.self) { hugsContent = $0 }
         .frame(width: 340, height: panelHeight)
         .background(DS.bg)
         .onAppear {
@@ -1177,7 +1184,7 @@ struct TimeTab: View {
     /// the tabs, the bottom button and the footer.
     private var maxCardsHeight: CGFloat {
         let screen = NSScreen.main?.visibleFrame.height ?? 800
-        let bottom: CGFloat = (confirmFinish || restartTrack != nil) ? 150 : 52
+        let bottom: CGFloat = (confirmFinish || restartTrack != nil) ? 150 : (compact ? 28 : 52)
         return max(240, screen - 60 - 210 - bottom)
     }
 
@@ -1203,6 +1210,7 @@ struct TimeTab: View {
             .frame(height: cardsHeight > 0 ? min(cardsHeight, maxCardsHeight) : nil)
             finishSection   // pinned below the cards so it is always visible
         }
+        .preference(key: HugKey.self, value: compact)
         // Closing the panel (it stops being the key window) returns to the compact view: only the active section.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             showAll = false
@@ -1231,7 +1239,7 @@ struct TimeTab: View {
             .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
         } else if compact {
             Button("See All") { showAll = true }
-                .buttonStyle(PillButtonStyle())
+                .buttonStyle(SeeAllButtonStyle())
         } else {
             Button("Finish Task") { confirmFinish = true }
                 .buttonStyle(PillButtonStyle())

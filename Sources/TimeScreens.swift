@@ -95,6 +95,18 @@ extension View {
     }
 }
 
+/// "See All": borderless text button (Figma node 17:125): SF 15, blue, 10 x 4 padding.
+struct SeeAllButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15)).tracking(-0.23)
+            .foregroundStyle(DS.blue)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 /// "▶ Start Section": outlined pill over a dimmed phase card.
 struct StartSectionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -356,4 +368,10 @@ struct DesiredHeightKey: PreferenceKey {
 struct ContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// True while the Time tab shows the compact view: the window then hugs its content instead of keeping a minimum height.
+struct HugKey: PreferenceKey {
+    static var defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
