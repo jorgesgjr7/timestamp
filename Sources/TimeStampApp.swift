@@ -1205,7 +1205,7 @@ struct TimeTab: View {
             ScrollView(.vertical, showsIndicators: cardsHeight > maxCardsHeight) {
                 VStack(spacing: 24) {
                     ForEach(visibleTracks) { t in
-                        LCDCard(project: project, track: t) {
+                        LCDCard(project: project, track: t, compact: compact) {
                             restartTrack = t.id
                             reason = ""
                             confirmFinish = false

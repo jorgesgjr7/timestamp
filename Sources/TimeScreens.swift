@@ -100,6 +100,8 @@ struct LCDCard: View {
     @EnvironmentObject var store: Store
     let project: Project
     let track: Track
+    /// Compact view: the app list is left out (it shows after "See All").
+    var compact = false
     var onRestart: () -> Void = {}
 
     private var sectionIndex: Int { project.tracks.firstIndex { $0.id == track.id } ?? 0 }
@@ -138,7 +140,7 @@ struct LCDCard: View {
             AssetImage(name: "divider", tint: Color(red: 0.886, green: 0.886, blue: 0.886))
                 .frame(width: 262, height: 0.5)
             notes
-            appRows
+            if !compact { appRows }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity)
@@ -252,9 +254,12 @@ struct LCDCard: View {
     @ViewBuilder
     private var notes: some View {
         VStack(alignment: .leading, spacing: 2) {
+            // Printed-label look, like "WATER RESIST" on the watch: section-title style, smaller, spaced out.
             Text(project.includesUtilities ? "Counting tools + utilities" : "Counting tools only")
-                .font(.caption2).foregroundStyle(LCD.label)
-            if active && store.isRunning && !store.focusName.isEmpty {
+                .font(.system(size: 11, weight: .semibold)).tracking(0.6)
+                .textCase(.uppercase)
+                .foregroundStyle(LCD.heading)
+            if !compact && active && store.isRunning && !store.focusName.isEmpty {
                 Text("In focus: \(store.focusName) · \(store.focusCounted ? "counting" : "not counted")")
                     .font(.caption2).foregroundStyle(store.focusCounted ? LCD.gold : LCD.label)
             }
