@@ -81,6 +81,20 @@ enum LCD {
     static func tracking(_ value: CGFloat) -> CGFloat { family == "Digital Numbers" ? value : 0 }
 }
 
+/// Brushed-metal look for the gray texts inside the counter: a vertical chrome gradient with a darker
+/// "horizon" band, brighter at the top and the bottom.
+extension View {
+    func metallic() -> some View {
+        foregroundStyle(LinearGradient(stops: [
+            .init(color: Color(hex: 0xE6E6EA), location: 0.00),
+            .init(color: Color(hex: 0xA9A9B0), location: 0.42),
+            .init(color: Color(hex: 0x74747B), location: 0.52),
+            .init(color: Color(hex: 0xB4B4BA), location: 0.62),
+            .init(color: Color(hex: 0xDADADF), location: 1.00),
+        ], startPoint: .top, endPoint: .bottom))
+    }
+}
+
 /// "▶ Start Section": outlined pill over a dimmed phase card.
 struct StartSectionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -154,7 +168,7 @@ struct LCDCard: View {
             Text(track.name)
                 .font(.system(size: 18, weight: .semibold)).tracking(-0.23)
                 .textCase(.uppercase)
-                .foregroundStyle(LCD.heading)
+                .metallic()
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 2)
@@ -258,7 +272,7 @@ struct LCDCard: View {
             Text(project.includesUtilities ? "Counting tools + utilities" : "Counting tools only")
                 .font(.system(size: 11, weight: .semibold)).tracking(0.6)
                 .textCase(.uppercase)
-                .foregroundStyle(LCD.heading)
+                .metallic()
             if !compact && active && store.isRunning && !store.focusName.isEmpty {
                 Text("In focus: \(store.focusName) · \(store.focusCounted ? "counting" : "not counted")")
                     .font(.caption2).foregroundStyle(store.focusCounted ? LCD.gold : LCD.label)
@@ -284,10 +298,10 @@ struct LCDCard: View {
                     AppIconView(bundleID: app.bundleID, size: 18)
                     Text(app.name)
                         .font(.system(size: 13, weight: .bold)).tracking(-0.26)
-                        .foregroundStyle(LCD.label).lineLimit(1)
+                        .metallic().lineLimit(1)
                     Text(kind.short)
                         .font(.system(size: 10, weight: .bold)).tracking(-0.2)
-                        .foregroundStyle(LCD.label)
+                        .metallic()
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(LCD.well, in: Capsule())
                     Text(fmt(track.seconds[app.bundleID] ?? 0))

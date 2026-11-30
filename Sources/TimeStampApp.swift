@@ -1018,7 +1018,7 @@ struct RootView: View {
     private let restartTrackID: UUID?
     private let openPhaseIndex: Int?
     @State private var panelHeight: CGFloat = 520
-    private let footerHeight: CGFloat = 36   // divider + gear/Quit row
+    private let bannerHeight: CGFloat = 44   // integrity warning above the screen, when shown
 
     init(initial: Screen = .list, tab: DetailTab = .time, finishConfirm: Bool = false,
          deleteConfirm: Bool = false, restartTrackID: UUID? = nil, openPhaseIndex: Int? = nil) {
@@ -1028,14 +1028,6 @@ struct RootView: View {
         self.deleteConfirm = deleteConfirm
         self.restartTrackID = restartTrackID
         self.openPhaseIndex = openPhaseIndex
-    }
-
-    /// The list and form screens follow the new design (no footer: the gear lives in the header).
-    private var showsFooter: Bool {
-        switch screen {
-        case .detail, .settings: return true
-        case .list, .form: return false
-        }
     }
 
     var body: some View {
@@ -1051,19 +1043,8 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            if showsFooter {
-                Divider()
-                HStack {
-                    Button { screen = .settings } label: { Image(systemName: "gearshape") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Quit") { store.quit() }
-                        .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-            }
         }
-        .onPreferenceChange(DesiredHeightKey.self) { panelHeight = max(520, $0 + footerHeight) }
+        .onPreferenceChange(DesiredHeightKey.self) { panelHeight = max(520, $0 + (store.integrityWarnings.isEmpty ? 0 : bannerHeight)) }
         .frame(width: 340, height: panelHeight)
         .background(DS.bg)
         .onAppear {
