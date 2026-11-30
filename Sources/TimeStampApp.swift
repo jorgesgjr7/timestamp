@@ -1139,10 +1139,8 @@ struct DetailView: View {
                         .buttonStyle(.plain).help("Edit project")
                 }
                 .padding(.bottom, 12)
-                Picker("", selection: $tab) {
-                    ForEach(DetailTab.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
+                TabSegment(selection: $tab)
+                    .padding(.bottom, 12)
 
                 switch tab {
                 case .time: TimeTab(project: p, confirmFinish: finishConfirm, restartTrackID: restartTrackID)

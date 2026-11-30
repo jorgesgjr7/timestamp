@@ -208,3 +208,34 @@ struct LCDCard: View {
         }
     }
 }
+
+// MARK: - Segmented control "Time | Notes | History" (Figma nodes 21:360 and 21:396)
+
+struct TabSegment: View {
+    @Binding var selection: DetailTab
+
+    var body: some View {
+        let tabs = Array(DetailTab.allCases)
+        HStack(spacing: 0) {
+            ForEach(tabs.indices, id: \.self) { i in
+                let tab = tabs[i]
+                let selected = tab == selection
+                Button { selection = tab } label: {
+                    Text(tab.rawValue)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(selected ? Color.white : DS.ink)
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background(selected ? DS.tint : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                if i < tabs.count - 1 {
+                    // Separator only between two unselected neighbours.
+                    let hidden = selected || tabs[i + 1] == selection
+                    Rectangle().fill(DS.divider).frame(width: 1, height: 14).opacity(hidden ? 0 : 1)
+                }
+            }
+        }
+        .background(DS.control, in: RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity)   // hugs its content, centered
+    }
+}
