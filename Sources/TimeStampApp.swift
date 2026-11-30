@@ -1115,11 +1115,15 @@ struct DetailView: View {
 
     var body: some View {
         if let p = store.project(id) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Button { screen = .list } label: { Image(systemName: "chevron.left") }
-                        .buttonStyle(.plain)
-                    Text(p.name).font(.headline).lineLimit(1)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 4) {
+                    Button { screen = .list } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(DS.ink)
+                    Text(p.name).font(.system(size: 24, weight: .bold)).tracking(-0.28)
+                        .foregroundStyle(DS.ink).lineLimit(1)
                     if p.isLocked {
                         Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
                             .help("Phases, apps and tags are locked until you finish the task")
@@ -1134,6 +1138,7 @@ struct DetailView: View {
                     Button { screen = .form(id) } label: { Image(systemName: "pencil") }
                         .buttonStyle(.plain).help("Edit project")
                 }
+                .padding(.bottom, 12)
                 Picker("", selection: $tab) {
                     ForEach(DetailTab.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -1145,7 +1150,7 @@ struct DetailView: View {
                 case .history: HistoryTab(project: p)
                 }
             }
-            .padding(12)
+            .padding(20)
         } else {
             Text("Project not found").padding().onAppear { screen = .list }
         }
@@ -1158,25 +1163,36 @@ struct TimeTab: View {
     @State private var confirmFinish: Bool
     @State private var restartTrack: UUID?
     @State private var reason = ""
+    @State private var showAll: Bool
 
     init(project: Project, confirmFinish: Bool = false, restartTrackID: UUID? = nil) {
         self.project = project
         _confirmFinish = State(initialValue: confirmFinish)
         _restartTrack = State(initialValue: restartTrackID)
+        _showAll = State(initialValue: confirmFinish || restartTrackID != nil)
+    }
+
+    /// Compact view (Figma 04): only the active phase, or the first one, with "See All" underneath.
+    private var compact: Bool { !showAll && project.tracks.count >= 2 }
+
+    private var visibleTracks: [Track] {
+        guard compact else { return project.tracks }
+        let focus = project.tracks.first { store.isActive(project.id, $0.id) } ?? project.tracks.first
+        return focus.map { [$0] } ?? []
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 24) {
             ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(project.tracks) { t in
-                        TrackCard(project: project, track: t) {
+                VStack(spacing: 24) {
+                    ForEach(visibleTracks) { t in
+                        LCDCard(project: project, track: t) {
                             restartTrack = t.id
                             reason = ""
                             confirmFinish = false
                         }
                     }
-                    if project.tracks.count >= 2 { ComparisonCard(project: project) }
+                    if !compact && project.tracks.count >= 2 { ComparisonCard(project: project) }
                 }
             }
             finishSection   // pinned below the scroll area so it is always visible
@@ -1203,11 +1219,14 @@ struct TimeTab: View {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+        } else if compact {
+            Button("See All") { showAll = true }
+                .buttonStyle(PillButtonStyle())
         } else {
-            Button { confirmFinish = true } label: {
-                Label("Finish task…", systemImage: "checkmark.circle").frame(maxWidth: .infinity)
-            }
-            .disabled(!hasTime)
+            Button("Finish Task") { confirmFinish = true }
+                .buttonStyle(PillButtonStyle())
+                .disabled(!hasTime)
+                .opacity(hasTime ? 1 : 0.4)
         }
     }
 }
@@ -1237,80 +1256,6 @@ extension TimeTab {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-struct TrackCard: View {
-    @EnvironmentObject var store: Store
-    let project: Project
-    let track: Track
-    var onRestart: () -> Void = {}
-
-    var body: some View {
-        let active = store.isActive(project.id, track.id)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(track.name).fontWeight(.semibold).lineLimit(1)
-                if active {
-                    Circle().fill(store.isRunning ? .red : .orange).frame(width: 7, height: 7)
-                    Text(store.isRunning ? "Recording" : "Paused").font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if !active {
-                    Button { store.start(project.id, track.id) } label: { Image(systemName: "play.fill") }
-                        .buttonStyle(.borderedProminent).controlSize(.small)
-                } else {
-                    if store.isRunning {
-                        Button { store.pause() } label: { Image(systemName: "pause.fill") }
-                            .controlSize(.small)
-                    } else {
-                        Button { store.resume() } label: { Image(systemName: "play.fill") }
-                            .buttonStyle(.borderedProminent).controlSize(.small)
-                    }
-                    Button { store.stop() } label: { Image(systemName: "stop.fill") }
-                        .controlSize(.small)
-                }
-                if track.canRestart {
-                    Button(action: onRestart) { Image(systemName: "arrow.counterclockwise") }
-                        .controlSize(.small).help("Restart this phase (allowed once per task)")
-                }
-            }
-            if let prev = track.attempts?.first {
-                Text("Attempt \(track.attemptNumber) of \(Track.maxAttempts) · attempt 1 was \(fmt(prev.total)) (\(prev.reason))")
-                    .font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
-            if let added = track.addedAt {
-                Text("Added during the task · \(noteDateFormatter.string(from: added))")
-                    .font(.caption2).foregroundStyle(.orange)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(fmt(track.counted(includeUtilities: project.includesUtilities)))
-                    .font(.system(size: 26, weight: .semibold, design: .monospaced))
-                Text(project.includesUtilities ? "tools + utilities" : "tools only")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 10) {
-                Text("Tools \(fmt(track.time(of: .tool)))")
-                Text("Utilities \(fmt(track.time(of: .utility)))")
-            }
-            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            Divider()
-            ForEach(project.apps(for: track)) { app in
-                HStack(spacing: 6) {
-                    Text(app.name)
-                    let k = track.kind(of: app.bundleID)
-                    Text(k.short).font(.caption2).padding(.horizontal, 5)
-                        .background((k == .tool ? Color.blue : Color.gray).opacity(0.2), in: Capsule())
-                    Spacer()
-                    Text(fmt(track.seconds[app.bundleID] ?? 0)).monospacedDigit()
-                }
-                .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(active ? 0.7 : 0.4), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1))
     }
 }
 

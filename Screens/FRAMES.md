@@ -7,14 +7,14 @@ PNGs are 2x (e.g. 680 px wide = 340 pt frame). `-dark` variants for dark mode.
 | 01-empty-list | 340 × 520 | **Implemented from Figma** (node 1:28). "Welcome!" header, gear menu, stopwatch art, "+ New Project" pill |
 | 02-project-list | 340 × 520 | **Implemented from Figma** (node 2:3415). Project cards with the system app icons of the tracked apps |
 | 03-new-project | 340 × 520 | **Implemented from Figma** (node 1:1095). Per-phase apps with the Tools / Utilities tabs |
-| 04-project-time | 340 × 520 | Phase cards + comparison, "Finish task…" pinned at the bottom, lock icon in the header |
+| 04-project-time | 340 × 415 | **Implemented from Figma** (node 17:79). Compact: active (or first) phase as a digital display card + "See All" pill. Previously: phase cards + comparison, "Finish task…" pinned at the bottom, lock icon in the header |
 | 05-project-notes | 340 × 520 | Note composer + list with timestamps and thumbnails |
 | 06-settings | 340 × 520 | Idle warning, data integrity status, deleted-projects log, data folder |
 | 07-idle-prompt | 380 × 131 | Floating window, separate from the panel (height follows the text) |
 | 08-project-history | 340 × 520 | Finished tasks, with the average saved across them |
 | 09-edit-project-locked | 340 × 520 | Edit form after the first play: phases, apps and tags read-only, lock notice on top |
 | 10-delete-confirm | 340 × 520 | Replaces the form: type the project name to enable "Delete forever" |
-| 11-finish-task-confirm | 340 × 520 | Inline confirmation replacing the pinned button |
+| 11-finish-task-confirm | 340 × 520 | **Implemented from Figma** (node 21:237). Expanded: every phase as a display card (non-active ones blurred with "Start Section") + "Finish Task" pill; the inline confirmation still replaces the pill |
 | 12-integrity-warning | 340 × 520 | Orange banner (about 44 high) above any screen when the data file was modified |
 | 13-restart-phase-confirm | 340 × 520 | Inline panel replacing the pinned button: reason menu (required), Cancel, "Restart phase" |
 | 14-edit-project-add-app | 340 × 520 | Locked project: phases and existing apps are read-only (lock icon, no "−"), the ✏️ stays enabled so apps can be added; new apps count only from the moment they are saved |
@@ -66,3 +66,9 @@ The edit form for an unlocked project is the same layout as 03 plus a "Delete" b
 - A new phase starts at zero, is marked "Added during the task" (orange caption on its card) and is logged as `phase_added`.
 - Reports: the PDF marks it with † (phase table, result and a footnote), the CSV adds a `phase_added` row and flags the savings rows, and History notes it per finished task.
 - Finish task clears the mark: the phase becomes a normal phase of the next task.
+
+## Digital display cards (04 and 11)
+- Card #2f2b39, 1 pt border #b6b6b6, radius 8; display well #1c1c1c; gold #a19574; labels #a2a1a4.
+- Clock font: **Digital Numbers** (66 pt HH:MM, 24 pt seconds, 12 pt per-app time). Copy the font file (.ttf/.otf) into `Assets/`; `build.sh` bundles it and `LCD.available` registers it at launch. Without it the app falls back to a monospaced system font.
+- Toolbar icons are the ones the app already had (play / pause / stop / restart), per the Figma annotation.
+- The segmented "Time | Notes | History" control and the export / edit buttons are not in the Figma frames and were kept under the header.

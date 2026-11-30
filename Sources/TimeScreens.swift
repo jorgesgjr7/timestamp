@@ -1,0 +1,210 @@
+import SwiftUI
+import AppKit
+import CoreText
+
+// MARK: - Digital display style (Figma nodes 17:79 "04-project-time" and 21:237 "11-finish-task-confirm")
+
+enum LCD {
+    // The card is dark in both appearances (same values in the Figma file for light and dark).
+    static let cardBG = Color(red: 0.184, green: 0.169, blue: 0.224)     // #2f2b39
+    static let border = Color(red: 0.714, green: 0.714, blue: 0.714)     // #b6b6b6
+    static let well = Color(red: 0.110, green: 0.110, blue: 0.110)       // #1c1c1c
+    static let gold = Color(red: 0.631, green: 0.584, blue: 0.455)       // #a19574
+    static let label = Color(red: 0.635, green: 0.631, blue: 0.643)      // #a2a1a4
+    static let muted = Color(red: 0.435, green: 0.424, blue: 0.459)      // #6f6c75
+    static let heading = Color(red: 0.714, green: 0.714, blue: 0.714).opacity(0.85)
+
+    static let familyName = "Digital Numbers"
+
+    /// Registers any .ttf/.otf shipped in the bundle's Resources (put the font in `Assets/`), then reports
+    /// whether "Digital Numbers" can be used. When it can't, views fall back to a monospaced system font.
+    static let available: Bool = {
+        for ext in ["ttf", "otf"] {
+            for url in Bundle.main.urls(forResourcesWithExtension: ext, subdirectory: nil) ?? [] {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+        return NSFontManager.shared.availableFontFamilies.contains(familyName)
+    }()
+
+    static func font(_ size: CGFloat) -> Font {
+        available ? .custom(familyName, size: size) : .system(size: size, weight: .semibold, design: .monospaced)
+    }
+
+    /// The negative tracking in the design is tuned for Digital Numbers only.
+    static func tracking(_ value: CGFloat) -> CGFloat { available ? value : 0 }
+}
+
+/// "▶ Start Section": outlined pill over a dimmed phase card.
+struct StartSectionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17)).tracking(-0.43)
+            .foregroundStyle(LCD.gold)
+            .padding(.horizontal, 20).padding(.vertical, 14)
+            .background(LCD.well, in: Capsule())
+            .overlay(Capsule().stroke(LCD.gold, lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// One phase as a digital display. A phase that isn't the active one, while another phase is running or
+/// paused, is blurred with a "Start Section" button on top.
+struct LCDCard: View {
+    @EnvironmentObject var store: Store
+    let project: Project
+    let track: Track
+    var onRestart: () -> Void = {}
+
+    private var active: Bool { store.isActive(project.id, track.id) }
+    private var anotherIsActive: Bool { store.activeProjectID == project.id && !active }
+
+    var body: some View {
+        let dimmed = anotherIsActive
+        content
+            .blur(radius: dimmed ? 6 : 0)
+            .allowsHitTesting(!dimmed)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay {
+                if dimmed {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.2))
+                        Button { store.start(project.id, track.id) } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "play.fill").font(.system(size: 12))
+                                Text("Start Section")
+                            }
+                        }
+                        .buttonStyle(StartSectionStyle())
+                    }
+                }
+            }
+            .shadow(color: .black.opacity(dimmed ? 0.12 : 0), radius: 20, y: 8)
+    }
+
+    private var content: some View {
+        VStack(spacing: 12) {
+            AssetImage(name: "divider", tint: Color(red: 0.886, green: 0.886, blue: 0.886))
+                .frame(width: 262, height: 0.5)
+            toolbar
+            display
+            AssetImage(name: "divider", tint: Color(red: 0.886, green: 0.886, blue: 0.886))
+                .frame(width: 262, height: 0.5)
+            notes
+            appRows
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(LCD.cardBG)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(LCD.border, lineWidth: 1))
+    }
+
+    // Title + controls. The icons are the ones the app already used (play / pause / stop / restart).
+    private var toolbar: some View {
+        HStack(spacing: 10) {
+            Text(track.name)
+                .font(.system(size: 18, weight: .semibold)).tracking(-0.23)
+                .textCase(.uppercase)
+                .foregroundStyle(LCD.heading)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 2)
+            if !active {
+                control("play.fill") { store.start(project.id, track.id) }
+            } else {
+                if store.isRunning {
+                    control("pause.fill", highlighted: true) { store.pause() }
+                } else {
+                    control("play.fill", highlighted: true) { store.resume() }
+                }
+                control("stop.fill") { store.stop() }
+            }
+            if track.canRestart {
+                control("arrow.counterclockwise") { onRestart() }
+                    .help("Restart this phase (allowed once per task)")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func control(_ symbol: String, highlighted: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(highlighted ? LCD.gold : LCD.muted)
+                .padding(.horizontal, 8).frame(height: 24)
+                .background(LCD.well, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // Tracked-app icons, then the big HH:MM with the seconds beside it.
+    private var display: some View {
+        let secs = max(0, Int(track.counted(includeUtilities: project.includesUtilities)))
+        let hhmm = String(format: "%02d:%02d", secs / 3600, (secs % 3600) / 60)
+        let ss = String(format: "%02d", secs % 60)
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 8) {
+                ForEach(project.apps(for: track).prefix(8)) { app in AppIconView(bundleID: app.bundleID, size: 18) }
+            }
+            .frame(height: 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .lastTextBaseline, spacing: 0) {
+                Text(hhmm).font(LCD.font(66)).tracking(LCD.tracking(-13.2))
+                Text(ss).font(LCD.font(24)).tracking(LCD.tracking(-0.48))
+                Spacer(minLength: 0)
+            }
+            .lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .foregroundStyle(LCD.gold)
+        .padding(.horizontal, 8).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LCD.well)
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 4)
+        }
+    }
+
+    // Restart / added-during-task notes from the previous card (kept so no information is lost).
+    @ViewBuilder
+    private var notes: some View {
+        if track.attempts?.first != nil || track.addedAt != nil {
+            VStack(alignment: .leading, spacing: 2) {
+                if let prev = track.attempts?.first {
+                    Text("Attempt \(track.attemptNumber) of \(Track.maxAttempts) · attempt 1 was \(fmt(prev.total)) (\(prev.reason))")
+                }
+                if let added = track.addedAt {
+                    Text("Added during the task · \(noteDateFormatter.string(from: added))")
+                }
+            }
+            .font(.caption2).foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var appRows: some View {
+        VStack(spacing: 8) {
+            ForEach(project.apps(for: track)) { app in
+                let kind = track.kind(of: app.bundleID)
+                HStack(spacing: 8) {
+                    AppIconView(bundleID: app.bundleID, size: 18)
+                    Text(app.name)
+                        .font(.system(size: 13, weight: .bold)).tracking(-0.26)
+                        .foregroundStyle(LCD.label).lineLimit(1)
+                    Text(kind.short)
+                        .font(.system(size: 10, weight: .bold)).tracking(-0.2)
+                        .foregroundStyle(LCD.label)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(LCD.well, in: Capsule())
+                    Text(fmt(track.seconds[app.bundleID] ?? 0))
+                        .font(LCD.font(12)).tracking(LCD.tracking(-2.4))
+                        .foregroundStyle(LCD.gold)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+    }
+}
