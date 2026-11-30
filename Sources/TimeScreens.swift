@@ -81,20 +81,6 @@ enum LCD {
     static func tracking(_ value: CGFloat) -> CGFloat { family == "Digital Numbers" ? value : 0 }
 }
 
-/// Brushed-metal look for the gray texts inside the counter: a vertical chrome gradient with a darker
-/// "horizon" band, brighter at the top and the bottom.
-extension View {
-    func metallic() -> some View {
-        foregroundStyle(LinearGradient(stops: [
-            .init(color: Color(hex: 0xE6E6EA), location: 0.00),
-            .init(color: Color(hex: 0xA9A9B0), location: 0.42),
-            .init(color: Color(hex: 0x74747B), location: 0.52),
-            .init(color: Color(hex: 0xB4B4BA), location: 0.62),
-            .init(color: Color(hex: 0xDADADF), location: 1.00),
-        ], startPoint: .top, endPoint: .bottom))
-    }
-}
-
 /// "See All": borderless text button (Figma node 17:125): SF 15, blue, 10 x 4 padding.
 struct SeeAllButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -172,6 +158,7 @@ struct LCDCard: View {
         .frame(maxWidth: .infinity)
         .background(LCD.cardBG(sectionIndex))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(LCD.border, lineWidth: 1))
+        .overlay { glare }
     }
 
     // Title + controls. The icons are the ones the app already used (play / pause / stop / restart).
@@ -180,7 +167,7 @@ struct LCDCard: View {
             Text(track.name)
                 .font(.system(size: 18, weight: .semibold)).tracking(-0.23)
                 .textCase(.uppercase)
-                .metallic()
+                .foregroundStyle(LCD.heading)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 2)
@@ -239,7 +226,7 @@ struct LCDCard: View {
             LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 4)
         }
-        .overlay { glass }
+        .overlay { scanlines }
     }
 
     private func digits(_ text: String, size: CGFloat, tracking: CGFloat) -> some View {
@@ -250,29 +237,32 @@ struct LCDCard: View {
             .padding(.top, -trim.top).padding(.bottom, -trim.bottom)
     }
 
-    /// Subtle glass over the display: faint scanlines and a diagonal reflection, like the watch crystal.
-    private var glass: some View {
-        ZStack {
-            Canvas { ctx, size in
-                var y: CGFloat = 0
-                while y < size.height {
-                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.16)))
-                    y += 3
-                }
+    /// Faint horizontal scanlines over the LCD only.
+    private var scanlines: some View {
+        Canvas { ctx, size in
+            var y: CGFloat = 0
+            while y < size.height {
+                ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.16)))
+                y += 3
             }
-            Canvas { ctx, size in
-                var glare = Path()
-                glare.move(to: .zero)
-                glare.addLine(to: CGPoint(x: size.width * 0.58, y: 0))
-                glare.addLine(to: CGPoint(x: size.width * 0.26, y: size.height))
-                glare.addLine(to: CGPoint(x: 0, y: size.height))
-                glare.closeSubpath()
-                ctx.fill(glare, with: .linearGradient(
-                    Gradient(colors: [.white.opacity(0.11), .white.opacity(0.02)]),
-                    startPoint: .zero, endPoint: CGPoint(x: size.width * 0.5, y: size.height)))
-            }
-            .blendMode(.screen)
         }
+        .allowsHitTesting(false)
+    }
+
+    /// Diagonal reflection over the whole card, like the crystal of the watch.
+    private var glare: some View {
+        Canvas { ctx, size in
+            var path = Path()
+            path.move(to: .zero)
+            path.addLine(to: CGPoint(x: size.width * 0.58, y: 0))
+            path.addLine(to: CGPoint(x: size.width * 0.26, y: size.height))
+            path.addLine(to: CGPoint(x: 0, y: size.height))
+            path.closeSubpath()
+            ctx.fill(path, with: .linearGradient(
+                Gradient(colors: [.white.opacity(0.11), .white.opacity(0.02)]),
+                startPoint: .zero, endPoint: CGPoint(x: size.width * 0.5, y: size.height)))
+        }
+        .blendMode(.screen)
         .allowsHitTesting(false)
     }
 
@@ -284,7 +274,7 @@ struct LCDCard: View {
             Text(project.includesUtilities ? "Counting tools + utilities" : "Counting tools only")
                 .font(.system(size: 11, weight: .semibold)).tracking(0.6)
                 .textCase(.uppercase)
-                .metallic()
+                .foregroundStyle(LCD.heading)
             if !compact && active && store.isRunning && !store.focusName.isEmpty {
                 Text("In focus: \(store.focusName) · \(store.focusCounted ? "counting" : "not counted")")
                     .font(.caption2).foregroundStyle(store.focusCounted ? LCD.gold : LCD.label)
@@ -310,10 +300,10 @@ struct LCDCard: View {
                     AppIconView(bundleID: app.bundleID, size: 18)
                     Text(app.name)
                         .font(.system(size: 13, weight: .bold)).tracking(-0.26)
-                        .metallic().lineLimit(1)
+                        .foregroundStyle(LCD.label).lineLimit(1)
                     Text(kind.short)
                         .font(.system(size: 10, weight: .bold)).tracking(-0.2)
-                        .metallic()
+                        .foregroundStyle(LCD.label)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(LCD.well, in: Capsule())
                     Text(fmt(track.seconds[app.bundleID] ?? 0))
