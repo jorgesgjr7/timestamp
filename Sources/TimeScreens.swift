@@ -14,25 +14,30 @@ enum LCD {
     static let muted = Color(red: 0.435, green: 0.424, blue: 0.459)      // #6f6c75
     static let heading = Color(red: 0.714, green: 0.714, blue: 0.714).opacity(0.85)
 
-    static let familyName = "Digital Numbers"
+    /// Preferred first (the Figma font), then the one bundled in `Assets/`.
+    static let familyCandidates = ["Digital Numbers", "DS-Digital"]
 
-    /// Registers any .ttf/.otf shipped in the bundle's Resources (put the font in `Assets/`), then reports
-    /// whether "Digital Numbers" can be used. When it can't, views fall back to a monospaced system font.
-    static let available: Bool = {
-        for ext in ["ttf", "otf"] {
+    /// Registers any .ttf/.otf shipped in the bundle's Resources (put fonts in `Assets/`) and picks the
+    /// first candidate family that is installed. `nil` means a monospaced system font is used instead.
+    static let family: String? = {
+        for ext in ["ttf", "otf", "TTF", "OTF"] {
             for url in Bundle.main.urls(forResourcesWithExtension: ext, subdirectory: nil) ?? [] {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }
         }
-        return NSFontManager.shared.availableFontFamilies.contains(familyName)
+        let installed = Set(NSFontManager.shared.availableFontFamilies)
+        return familyCandidates.first { installed.contains($0) }
     }()
 
+    static var available: Bool { family != nil }
+
     static func font(_ size: CGFloat) -> Font {
-        available ? .custom(familyName, size: size) : .system(size: size, weight: .semibold, design: .monospaced)
+        if let family { return .custom(family, size: size) }
+        return .system(size: size, weight: .semibold, design: .monospaced)
     }
 
     /// The negative tracking in the design is tuned for Digital Numbers only.
-    static func tracking(_ value: CGFloat) -> CGFloat { available ? value : 0 }
+    static func tracking(_ value: CGFloat) -> CGFloat { family == "Digital Numbers" ? value : 0 }
 }
 
 /// "▶ Start Section": outlined pill over a dimmed phase card.

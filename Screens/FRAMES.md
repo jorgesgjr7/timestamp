@@ -69,6 +69,6 @@ The edit form for an unlocked project is the same layout as 03 plus a "Delete" b
 
 ## Digital display cards (04 and 11)
 - Card #2f2b39, 1 pt border #b6b6b6, radius 8; display well #1c1c1c; gold #a19574; labels #a2a1a4.
-- Clock font: **Digital Numbers** (66 pt HH:MM, 24 pt seconds, 12 pt per-app time). Copy the font file (.ttf/.otf) into `Assets/`; `build.sh` bundles it and `LCD.available` registers it at launch. Without it the app falls back to a monospaced system font.
+- Clock font: **Digital Numbers** (66 pt HH:MM, 24 pt seconds, 12 pt per-app time). Fonts in `Assets/` are bundled by `build.sh` and registered at launch (`LCD.family`). Order: Digital Numbers (Figma), then DS-Digital Bold (`Assets/DS-Digital-Bold.ttf`, currently the only one in the repo), then a monospaced system font. The negative tracking from the design is applied only to Digital Numbers.
 - Toolbar icons are the ones the app already had (play / pause / stop / restart), per the Figma annotation.
 - The segmented "Time | Notes | History" control is now in the Figma frames (21:360 / 21:396): centered, 24 high, active segment #0d6fff with white text, separators only between inactive neighbours. The export / edit buttons are still not in the frames and were kept on the right of the header.
