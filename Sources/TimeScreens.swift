@@ -177,6 +177,10 @@ struct LCDCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(project.includesUtilities ? "Counting tools + utilities" : "Counting tools only")
                 .font(.caption2).foregroundStyle(LCD.label)
+            if active && store.isRunning && !store.focusName.isEmpty {
+                Text("In focus: \(store.focusName) · \(store.focusCounted ? "counting" : "not counted")")
+                    .font(.caption2).foregroundStyle(store.focusCounted ? LCD.gold : LCD.label)
+            }
             if let prev = track.attempts?.first {
                 Text("Attempt \(track.attemptNumber) of \(Track.maxAttempts) · attempt 1 was \(fmt(prev.total)) (\(prev.reason))")
                     .font(.caption2).foregroundStyle(.orange)

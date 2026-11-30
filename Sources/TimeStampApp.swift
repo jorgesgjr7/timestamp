@@ -269,6 +269,9 @@ final class Store: ObservableObject {
     @Published var activeProjectID: UUID?
     @Published var activeTrackID: UUID?
     @Published var isRunning = false
+    /// What the timer saw on its last tick: the app in focus and whether it was counted (shown on the card).
+    @Published var focusName = ""
+    @Published var focusCounted = false
 
     // Idle
     @Published var idleEnabled: Bool { didSet { UserDefaults.standard.set(idleEnabled, forKey: "idleEnabled") } }
@@ -674,6 +677,9 @@ final class Store: ObservableObject {
             projects[pi].tracks[ti].seconds[front, default: 0] += delta
             counted = true
         }
+        let frontName = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
+        if frontName != focusName { focusName = frontName }
+        if counted != focusCounted { focusCounted = counted }
 
         if idleEnabled && checkIdle {
             let idle = Self.systemIdle()
