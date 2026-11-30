@@ -36,6 +36,35 @@ enum LCD {
         return .system(size: size, weight: .semibold, design: .monospaced)
     }
 
+    private static func nsFont(_ size: CGFloat) -> NSFont? {
+        guard let family else { return nil }
+        return NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size)
+    }
+
+    /// Sizes for the big digits and the small ones so that "00:00" + "00" fill `width` like a watch face.
+    /// 7-segment fonts have fixed-width digits, so the result does not change while the time runs.
+    static func fittedSizes(width: CGFloat, gap: CGFloat = 4) -> (big: CGFloat, small: CGFloat) {
+        let ratio: CGFloat = 0.36      // small digits relative to the big ones
+        let ref: CGFloat = 100
+        guard let bigFont = nsFont(ref), let smallFont = nsFont(ref * ratio) else { return (66, 24) }
+        let digitalNumbers = family == "Digital Numbers"
+        func w(_ text: String, _ font: NSFont, _ size: CGFloat, kern: CGFloat) -> CGFloat {
+            NSAttributedString(string: text, attributes: [.font: font]).size().width
+                + (digitalNumbers ? kern * size * CGFloat(text.count) : 0)
+        }
+        let natural = w("00:00", bigFont, ref, kern: -0.2) + w("00", smallFont, ref * ratio, kern: -0.02)
+        guard natural > 0 else { return (66, 24) }
+        let scale = (width - gap) / natural
+        return (ref * scale, ref * ratio * scale)
+    }
+
+    /// Empty space a font keeps above the digits and below the baseline; trimmed so the display hugs the digits.
+    static func trim(_ size: CGFloat) -> (top: CGFloat, bottom: CGFloat) {
+        guard let f = nsFont(size) else { return (0, 0) }
+        let cap = f.capHeight > 0 ? f.capHeight : size * 0.7
+        return (max(0, f.ascender - cap), max(0, -f.descender + f.leading))
+    }
+
     /// The negative tracking in the design is tuned for Digital Numbers only.
     static func tracking(_ value: CGFloat) -> CGFloat { family == "Digital Numbers" ? value : 0 }
 }
@@ -143,23 +172,23 @@ struct LCDCard: View {
         .buttonStyle(.plain)
     }
 
-    // Tracked-app icons, then the big MM:SS with the hours beside it.
+    // Tracked-app icons, then the big MM:SS with the hours beside it, sized to fill the display.
     private var display: some View {
         let secs = max(0, Int(track.counted(includeUtilities: project.includesUtilities)))
         let mmss = String(format: "%02d:%02d", (secs % 3600) / 60, secs % 60)   // moves every second
         let hh = String(format: "%02d", secs / 3600)
+        let sizes = LCD.fittedSizes(width: 250)   // panel 340 - 2*20 - 2*16 - 2*8, with a little slack
         return VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 8) {
                 ForEach(project.apps(for: track).prefix(8)) { app in AppIconView(bundleID: app.bundleID, size: 18) }
             }
             .frame(height: 18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(alignment: .lastTextBaseline, spacing: 0) {
-                Text(mmss).font(LCD.font(66)).tracking(LCD.tracking(-13.2))
-                Text(hh).font(LCD.font(24)).tracking(LCD.tracking(-0.48))
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                digits(mmss, size: sizes.big, tracking: -0.2 * sizes.big)
+                digits(hh, size: sizes.small, tracking: -0.02 * sizes.small)
                 Spacer(minLength: 0)
             }
-            .lineLimit(1).minimumScaleFactor(0.5)
         }
         .foregroundStyle(LCD.gold)
         .padding(.horizontal, 8).padding(.vertical, 12)
@@ -169,6 +198,41 @@ struct LCDCard: View {
             LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)
                 .frame(height: 4)
         }
+        .overlay { glass }
+    }
+
+    private func digits(_ text: String, size: CGFloat, tracking: CGFloat) -> some View {
+        let trim = LCD.trim(size)
+        return Text(text)
+            .font(LCD.font(size)).tracking(LCD.tracking(tracking))
+            .lineLimit(1).fixedSize()
+            .padding(.top, -trim.top).padding(.bottom, -trim.bottom)
+    }
+
+    /// Subtle glass over the display: faint scanlines and a diagonal reflection, like the watch crystal.
+    private var glass: some View {
+        ZStack {
+            Canvas { ctx, size in
+                var y: CGFloat = 0
+                while y < size.height {
+                    ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.16)))
+                    y += 3
+                }
+            }
+            Canvas { ctx, size in
+                var glare = Path()
+                glare.move(to: .zero)
+                glare.addLine(to: CGPoint(x: size.width * 0.58, y: 0))
+                glare.addLine(to: CGPoint(x: size.width * 0.26, y: size.height))
+                glare.addLine(to: CGPoint(x: 0, y: size.height))
+                glare.closeSubpath()
+                ctx.fill(glare, with: .linearGradient(
+                    Gradient(colors: [.white.opacity(0.11), .white.opacity(0.02)]),
+                    startPoint: .zero, endPoint: CGPoint(x: size.width * 0.5, y: size.height)))
+            }
+            .blendMode(.screen)
+        }
+        .allowsHitTesting(false)
     }
 
     // Restart / added-during-task notes from the previous card (kept so no information is lost).
