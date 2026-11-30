@@ -4,9 +4,21 @@ import CoreText
 
 // MARK: - Digital display style (Figma nodes 17:79 "04-project-time" and 21:237 "11-finish-task-confirm")
 
+extension Color {
+    /// 0xRRGGBB
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
+    }
+}
+
 enum LCD {
     // The card is dark in both appearances (same values in the Figma file for light and dark).
-    static let cardBG = Color(red: 0.184, green: 0.169, blue: 0.224)     // #2f2b39
+    /// Card background per section (1 to 4), in the order the phases appear.
+    static let cardColors: [Color] = [
+        Color(hex: 0x2F2B39), Color(hex: 0x2B3139), Color(hex: 0x2B3938), Color(hex: 0x392B2B),
+    ]
+    static func cardBG(_ index: Int) -> Color { cardColors[max(0, index) % cardColors.count] }
     static let border = Color(red: 0.714, green: 0.714, blue: 0.714)     // #b6b6b6
     static let well = Color(red: 0.110, green: 0.110, blue: 0.110)       // #1c1c1c
     static let gold = Color(red: 0.631, green: 0.584, blue: 0.455)       // #a19574
@@ -90,6 +102,7 @@ struct LCDCard: View {
     let track: Track
     var onRestart: () -> Void = {}
 
+    private var sectionIndex: Int { project.tracks.firstIndex { $0.id == track.id } ?? 0 }
     private var active: Bool { store.isActive(project.id, track.id) }
     private var anotherIsActive: Bool { store.activeProjectID == project.id && !active }
 
@@ -129,7 +142,7 @@ struct LCDCard: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(LCD.cardBG)
+        .background(LCD.cardBG(sectionIndex))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(LCD.border, lineWidth: 1))
     }
 
@@ -191,7 +204,7 @@ struct LCDCard: View {
             }
         }
         .foregroundStyle(LCD.gold)
-        .padding(.horizontal, 8).padding(.vertical, 12)
+        .padding(.horizontal, 8).padding(.vertical, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LCD.well)
         .overlay(alignment: .top) {

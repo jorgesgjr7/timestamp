@@ -1222,6 +1222,10 @@ struct TimeTab: View {
             .frame(height: cardsHeight > 0 ? min(cardsHeight, maxCardsHeight) : nil)
             finishSection   // pinned below the cards so it is always visible
         }
+        // Closing the panel (it stops being the key window) returns to the compact view: only the active section.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            showAll = false
+        }
     }
 
     @ViewBuilder
