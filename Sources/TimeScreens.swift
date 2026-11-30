@@ -143,11 +143,11 @@ struct LCDCard: View {
         .buttonStyle(.plain)
     }
 
-    // Tracked-app icons, then the big HH:MM with the seconds beside it.
+    // Tracked-app icons, then the big MM:SS with the hours beside it.
     private var display: some View {
         let secs = max(0, Int(track.counted(includeUtilities: project.includesUtilities)))
-        let hhmm = String(format: "%02d:%02d", secs / 3600, (secs % 3600) / 60)
-        let ss = String(format: "%02d", secs % 60)
+        let mmss = String(format: "%02d:%02d", (secs % 3600) / 60, secs % 60)   // moves every second
+        let hh = String(format: "%02d", secs / 3600)
         return VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 8) {
                 ForEach(project.apps(for: track).prefix(8)) { app in AppIconView(bundleID: app.bundleID, size: 18) }
@@ -155,8 +155,8 @@ struct LCDCard: View {
             .frame(height: 18)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .lastTextBaseline, spacing: 0) {
-                Text(hhmm).font(LCD.font(66)).tracking(LCD.tracking(-13.2))
-                Text(ss).font(LCD.font(24)).tracking(LCD.tracking(-0.48))
+                Text(mmss).font(LCD.font(66)).tracking(LCD.tracking(-13.2))
+                Text(hh).font(LCD.font(24)).tracking(LCD.tracking(-0.48))
                 Spacer(minLength: 0)
             }
             .lineLimit(1).minimumScaleFactor(0.5)
@@ -174,19 +174,20 @@ struct LCDCard: View {
     // Restart / added-during-task notes from the previous card (kept so no information is lost).
     @ViewBuilder
     private var notes: some View {
-        if track.attempts?.first != nil || track.addedAt != nil {
-            VStack(alignment: .leading, spacing: 2) {
-                if let prev = track.attempts?.first {
-                    Text("Attempt \(track.attemptNumber) of \(Track.maxAttempts) · attempt 1 was \(fmt(prev.total)) (\(prev.reason))")
-                }
-                if let added = track.addedAt {
-                    Text("Added during the task · \(noteDateFormatter.string(from: added))")
-                }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(project.includesUtilities ? "Counting tools + utilities" : "Counting tools only")
+                .font(.caption2).foregroundStyle(LCD.label)
+            if let prev = track.attempts?.first {
+                Text("Attempt \(track.attemptNumber) of \(Track.maxAttempts) · attempt 1 was \(fmt(prev.total)) (\(prev.reason))")
+                    .font(.caption2).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.caption2).foregroundStyle(.orange)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if let added = track.addedAt {
+                Text("Added during the task · \(noteDateFormatter.string(from: added))")
+                    .font(.caption2).foregroundStyle(.orange)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var appRows: some View {
@@ -243,4 +244,16 @@ struct TabSegment: View {
         .background(DS.control, in: RoundedRectangle(cornerRadius: 6))
         .frame(maxWidth: .infinity)   // hugs its content, centered
     }
+}
+
+// MARK: - Window height: grow with the content instead of scrolling inside the phase cards
+
+struct DesiredHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+struct ContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

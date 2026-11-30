@@ -1011,6 +1011,8 @@ struct RootView: View {
     private let deleteConfirm: Bool
     private let restartTrackID: UUID?
     private let openPhaseIndex: Int?
+    @State private var panelHeight: CGFloat = 520
+    private let footerHeight: CGFloat = 36   // divider + gear/Quit row
 
     init(initial: Screen = .list, tab: DetailTab = .time, finishConfirm: Bool = false,
          deleteConfirm: Bool = false, restartTrackID: UUID? = nil, openPhaseIndex: Int? = nil) {
@@ -1055,7 +1057,8 @@ struct RootView: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
         }
-        .frame(width: 340, height: 520)
+        .onPreferenceChange(DesiredHeightKey.self) { panelHeight = max(520, $0 + footerHeight) }
+        .frame(width: 340, height: panelHeight)
         .background(DS.bg)
         .onAppear {
             if !store.isPreview, screen == .list, let id = store.activeProjectID { screen = .detail(id) }
@@ -1149,6 +1152,9 @@ struct DetailView: View {
                 }
             }
             .padding(20)
+            .background(GeometryReader { g in
+                Color.clear.preference(key: DesiredHeightKey.self, value: tab == .time ? g.size.height : 0)
+            })
         } else {
             Text("Project not found").padding().onAppear { screen = .list }
         }
@@ -1162,6 +1168,7 @@ struct TimeTab: View {
     @State private var restartTrack: UUID?
     @State private var reason = ""
     @State private var showAll: Bool
+    @State private var cardsHeight: CGFloat = 0
 
     init(project: Project, confirmFinish: Bool = false, restartTrackID: UUID? = nil) {
         self.project = project
@@ -1179,9 +1186,17 @@ struct TimeTab: View {
         return focus.map { [$0] } ?? []
     }
 
+    /// Tallest the card area may get before it scrolls: what fits on the screen next to the header,
+    /// the tabs, the bottom button and the footer.
+    private var maxCardsHeight: CGFloat {
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        let bottom: CGFloat = (confirmFinish || restartTrack != nil) ? 150 : 52
+        return max(240, screen - 60 - 210 - bottom)
+    }
+
     var body: some View {
         VStack(spacing: 24) {
-            ScrollView {
+            ScrollView(.vertical, showsIndicators: cardsHeight > maxCardsHeight) {
                 VStack(spacing: 24) {
                     ForEach(visibleTracks) { t in
                         LCDCard(project: project, track: t) {
@@ -1192,8 +1207,14 @@ struct TimeTab: View {
                     }
                     if !compact && project.tracks.count >= 2 { ComparisonCard(project: project) }
                 }
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: ContentHeightKey.self, value: g.size.height)
+                })
             }
-            finishSection   // pinned below the scroll area so it is always visible
+            .onPreferenceChange(ContentHeightKey.self) { cardsHeight = $0 }
+            .scrollDisabled(cardsHeight <= maxCardsHeight)
+            .frame(height: cardsHeight > 0 ? min(cardsHeight, maxCardsHeight) : nil)
+            finishSection   // pinned below the cards so it is always visible
         }
     }
 
